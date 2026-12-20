@@ -106,6 +106,7 @@
 <script>
 (() => {
   const MAX_BYTES = 50 * 1024 * 1024; // must match server.py
+  const API_BASE = 'https://YOUR-SERVICE.onrender.com'; // fill in after Step 2
   const $ = (id) => document.getElementById(id);
   const el = {
     drop: $('drop'), file: $('file'), picked: $('picked'), name: $('picked-name'), size: $('picked-size'),
@@ -163,7 +164,7 @@
       const body = new FormData();
       body.append('file', file);
       const xhr = new XMLHttpRequest();
-      xhr.open('POST', '/api/convert');
+      xhr.open('POST', API_BASE + '/api/convert');
       xhr.responseType = 'json';
       xhr.upload.onprogress = (e) => {
         if (!e.lengthComputable) return;
