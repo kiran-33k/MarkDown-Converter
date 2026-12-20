@@ -16,6 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 app = Flask(__name__, static_folder=None)
 app.config["MAX_CONTENT_LENGTH"] = MAX_BYTES
+CORS(app, resources={r"/api/*": {"origins": ["https://kiran-33k.github.io"]}})
 
 # Plugins stay off (the README's default); built-in PDF converter only.
 converter = MarkItDown(enable_plugins=False)
