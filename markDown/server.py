@@ -9,6 +9,7 @@ import os
 
 from flask import Flask, jsonify, request, send_from_directory
 from markitdown import MarkItDown, StreamInfo
+from flask_cors import CORS
 
 MAX_BYTES = 50 * 1024 * 1024  # keep in sync with MAX_BYTES in index.html
 HERE = os.path.dirname(os.path.abspath(__file__))
