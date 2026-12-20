@@ -1,2 +1,4 @@
 markitdown[pdf]
 flask
+flask-cors
+gunicorn
