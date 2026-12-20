@@ -1,237 +1,632 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PDF to Markdown</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
-  <!-- Tailwind Play CDN: fine for local use. For production, build Tailwind instead. -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['"Public Sans"', 'system-ui', 'sans-serif'],
-            mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
-          },
-          colors: { ink: '#1b2430', paper: '#f3f5f7', rule: '#d5dbe2', pine: '#1f6b5c' },
-        },
-      },
-    };
-  </script>
-  <style>
-    :focus-visible { outline: 3px solid #1f6b5c; outline-offset: 2px; }
-    .drop-active { background: #e3efec; border-color: #1f6b5c; }
-    @keyframes slide { 0% { margin-left: -40%; } 100% { margin-left: 100%; } }
-    .indeterminate { width: 40%; animation: slide 1.1s linear infinite; }
-    @media (prefers-reduced-motion: reduce) { .indeterminate { animation: none; width: 100%; } }
-  </style>
-</head>
-<body class="bg-paper text-ink font-sans min-h-screen">
-  <main class="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:py-12">
-    <header class="mb-8 max-w-2xl">
-      <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">PDF to Markdown</h1>
-      <p class="mt-3 text-base leading-relaxed text-ink/80">
-        Converted by Microsoft's <a class="underline underline-offset-2" href="https://github.com/microsoft/markitdown" target="_blank" rel="noopener">MarkItDown</a>
-        running on your own machine. Files are not sent anywhere else.
-      </p>
-    </header>
-
-    <div class="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-      <!-- Input -->
-      <section aria-labelledby="in-h" class="space-y-4">
-        <h2 id="in-h" class="text-lg font-bold">Choose a PDF</h2>
-
-        <label id="drop" for="file"
-          class="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed border-rule bg-white px-6 py-12 text-center transition-colors hover:border-pine">
-          <span class="font-medium">Drop a PDF here, or click to browse</span>
-          <span class="text-sm text-ink/70">One file, up to 50 MB</span>
-          <input id="file" type="file" accept="application/pdf,.pdf" class="sr-only">
-        </label>
-
-        <div id="picked" class="hidden items-center justify-between gap-3 rounded-md border border-rule bg-white px-4 py-3 text-sm">
-          <div class="min-w-0">
-            <p id="picked-name" class="truncate font-medium"></p>
-            <p id="picked-size" class="text-ink/70"></p>
-          </div>
-          <button id="clear" type="button" class="shrink-0 rounded px-2 py-1 text-pine underline underline-offset-2">Remove</button>
-        </div>
-
-        <button id="convert" type="button" disabled
-          class="w-full rounded-md bg-pine px-4 py-3 font-bold text-white transition-colors hover:bg-[#185448] disabled:cursor-not-allowed disabled:bg-ink/30">
-          Convert to Markdown
-        </button>
-
-        <div id="progress" class="hidden" aria-hidden="true">
-          <div class="h-2 overflow-hidden rounded bg-rule">
-            <div id="bar" class="h-full bg-pine"></div>
-          </div>
-        </div>
-
-        <p id="status" role="status" aria-live="polite" class="min-h-[1.5rem] text-sm"></p>
-        <p id="error" role="alert" class="hidden rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900"></p>
-      </section>
-
-      <!-- Output -->
-      <section aria-labelledby="out-h" class="flex min-h-[24rem] flex-col">
-        <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <h2 id="out-h" class="text-lg font-bold">Markdown</h2>
-          <div class="flex gap-2">
-            <button id="copy" type="button" disabled
-              class="rounded-md border border-rule bg-white px-3 py-2 text-sm font-medium hover:border-pine disabled:cursor-not-allowed disabled:opacity-40">Copy</button>
-            <button id="download" type="button" disabled
-              class="rounded-md bg-ink px-3 py-2 text-sm font-bold text-white hover:bg-black disabled:cursor-not-allowed disabled:opacity-40">Download .md</button>
-          </div>
-        </div>
-        <pre id="preview" tabindex="0" aria-label="Markdown preview"
-          class="flex-1 overflow-auto whitespace-pre-wrap break-words rounded-md border border-rule bg-white p-4 font-mono text-[13px] leading-relaxed"
-          style="max-height: 70vh"></pre>
-        <p id="stats" class="mt-2 text-sm text-ink/70"></p>
-      </section>
-    </div>
-
-    <section class="mt-12 max-w-2xl text-sm leading-relaxed text-ink/80" aria-labelledby="how-h">
-      <h2 id="how-h" class="mb-2 text-base font-bold text-ink">Notes</h2>
-      <ul class="list-disc space-y-1 pl-5">
-        <li>Scanned PDFs (images of text) usually come out empty. The built-in converter does not run OCR.</li>
-        <li>Output is meant for LLM and text-analysis use, not pixel-accurate layout.</li>
-        <li>Very large PDFs can take a while. The status line shows what stage the conversion is in.</li>
-      </ul>
-    </section>
-  </main>
-
-<script>
-(() => {
-  const MAX_BYTES = 50 * 1024 * 1024; // must match server.py
-  const API_BASE = 'https://markdown-converter-1.onrender.com/'; // fill in after Step 2
-  const $ = (id) => document.getElementById(id);
-  const el = {
-    drop: $('drop'), file: $('file'), picked: $('picked'), name: $('picked-name'), size: $('picked-size'),
-    clear: $('clear'), convert: $('convert'), progress: $('progress'), bar: $('bar'),
-    status: $('status'), error: $('error'), preview: $('preview'), stats: $('stats'),
-    copy: $('copy'), download: $('download'),
-  };
-  let selected = null;
-  let markdown = '';
-  let busy = false;
-
-  const fmtSize = (b) => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
-
-  function showError(msg) { el.error.textContent = msg; el.error.classList.remove('hidden'); }
-  function clearError() { el.error.textContent = ''; el.error.classList.add('hidden'); }
-
-  function validate(f) {
-    const looksPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
-    if (!looksPdf) return 'Only PDF files are supported. Choose a file ending in .pdf.';
-    if (f.size === 0) return 'This file is empty.';
-    if (f.size > MAX_BYTES) return `This file is ${fmtSize(f.size)}. The limit is 50 MB.`;
-    return null;
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF to Markdown</title>
+<style>
+  :root {
+    --bg: #f3f5f7; --surface: #ffffff; --ink: #1b2430; --muted: #566273;
+    --rule: #d5dbe2; --accent: #1f6b5c; --accent-ink: #ffffff; --accent-soft: #e3efec;
+    --danger-bg: #fdeeee; --danger-rule: #e7b4b4; --danger-ink: #7a1d1d;
+    color-scheme: light dark;
   }
-
-  function setFile(f) {
-    clearError();
-    const problem = f && validate(f);
-    if (problem) { showError(problem); return; }
-    selected = f || null;
-    el.picked.classList.toggle('hidden', !selected);
-    el.picked.classList.toggle('flex', !!selected);
-    if (selected) { el.name.textContent = selected.name; el.size.textContent = fmtSize(selected.size); }
-    el.convert.disabled = !selected || busy;
-    el.status.textContent = '';
-  }
-
-  function setOutput(text) {
-    markdown = text;
-    el.preview.textContent = text;
-    el.copy.disabled = el.download.disabled = !text;
-    if (text) {
-      const words = (text.match(/\S+/g) || []).length;
-      el.stats.textContent = `${words.toLocaleString()} words, ${text.split('\n').length.toLocaleString()} lines, ${fmtSize(new Blob([text]).size)}`;
-    } else el.stats.textContent = '';
-  }
-
-  function setBusy(on) {
-    busy = on;
-    el.convert.disabled = on || !selected;
-    el.progress.classList.toggle('hidden', !on);
-  }
-
-  function upload(file) {
-    return new Promise((resolve, reject) => {
-      const body = new FormData();
-      body.append('file', file);
-      const xhr = new XMLHttpRequest();
-      xhr.open('POST', API_BASE + '/api/convert');
-      xhr.responseType = 'json';
-      xhr.upload.onprogress = (e) => {
-        if (!e.lengthComputable) return;
-        el.bar.classList.remove('indeterminate');
-        el.bar.style.width = Math.round((e.loaded / e.total) * 100) + '%';
-        el.status.textContent = `Uploading… ${Math.round((e.loaded / e.total) * 100)}%`;
-      };
-      xhr.upload.onload = () => {
-        // Upload done; MarkItDown does not report progress, so show an indeterminate bar.
-        el.bar.style.width = '';
-        el.bar.classList.add('indeterminate');
-        el.status.textContent = 'Converting with MarkItDown…';
-      };
-      xhr.onerror = () => reject(new Error('Could not reach the converter. Is server.py running at http://127.0.0.1:8000?'));
-      xhr.onload = () => {
-        const res = xhr.response;
-        if (xhr.status >= 200 && xhr.status < 300 && res && typeof res.markdown === 'string') resolve(res.markdown);
-        else reject(new Error((res && res.error) || `Conversion failed (HTTP ${xhr.status}).`));
-      };
-      xhr.send(body);
-    });
-  }
-
-  async function run() {
-    if (!selected || busy) return;
-    clearError(); setOutput(''); setBusy(true);
-    el.bar.style.width = '0%'; el.bar.classList.remove('indeterminate');
-    el.status.textContent = 'Uploading…';
-    try {
-      const md = await upload(selected);
-      setOutput(md);
-      el.status.textContent = 'Done. Copy the result or download it as a .md file.';
-    } catch (err) {
-      el.status.textContent = '';
-      showError(err.message);
-    } finally {
-      setBusy(false);
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141a21; --surface: #1c242d; --ink: #e8edf2; --muted: #9aa8b8;
+      --rule: #34404d; --accent: #4fb39e; --accent-ink: #0c1a16; --accent-soft: #1f3a34;
+      --danger-bg: #3a1c1c; --danger-rule: #7a3a3a; --danger-ink: #f3c9c9;
     }
   }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 72rem; margin: 0 auto; padding: 2rem 1rem 3rem; }
+  h1 { font-size: clamp(1.75rem, 4vw, 2.5rem); line-height: 1.15; margin: 0 0 .75rem; letter-spacing: -.01em; }
+  h2 { font-size: 1.125rem; margin: 0 0 .75rem; }
+  p { margin: 0; }
+  a { color: inherit; }
+  .lede { max-width: 42rem; color: var(--muted); }
+  .grid { display: grid; gap: 1.5rem; margin-top: 2rem; grid-template-columns: 1fr; }
+  @media (min-width: 62rem) { .grid { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } }
+  .stack > * + * { margin-top: 1rem; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
-  // Events
-  el.file.addEventListener('change', () => { if (el.file.files[0]) setFile(el.file.files[0]); });
-  el.clear.addEventListener('click', () => { el.file.value = ''; setFile(null); setOutput(''); });
-  el.convert.addEventListener('click', run);
+  .drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .25rem;
+    min-height: 11rem; padding: 1.5rem; text-align: center; cursor: pointer; background: var(--surface);
+    border: 2px dashed var(--rule); border-radius: 6px; transition: background-color .15s, border-color .15s; }
+  .drop:hover, .drop.active { border-color: var(--accent); }
+  .drop.active { background: var(--accent-soft); }
+  .drop small { color: var(--muted); }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-  ['dragenter', 'dragover'].forEach((t) => el.drop.addEventListener(t, (e) => { e.preventDefault(); el.drop.classList.add('drop-active'); }));
-  ['dragleave', 'drop'].forEach((t) => el.drop.addEventListener(t, (e) => { e.preventDefault(); el.drop.classList.remove('drop-active'); }));
-  el.drop.addEventListener('drop', (e) => {
-    const files = e.dataTransfer.files;
-    if (files.length > 1) { showError('Drop one PDF at a time.'); return; }
-    if (files[0]) setFile(files[0]);
-  });
-  // Stop the browser from opening a PDF dropped outside the zone.
-  ['dragover', 'drop'].forEach((t) => window.addEventListener(t, (e) => { if (!el.drop.contains(e.target)) e.preventDefault(); }));
+  .picked { display: none; align-items: center; justify-content: space-between; gap: .75rem; padding: .75rem 1rem;
+    background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; font-size: .9rem; }
+  .picked.show { display: flex; }
+  .picked .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .picked .meta { color: var(--muted); }
+  .picked > div { min-width: 0; }
 
-  el.copy.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(markdown); el.status.textContent = 'Copied to clipboard.'; }
-    catch { el.status.textContent = 'Copy failed. Select the text in the preview and copy it manually.'; }
-  });
+  button { font: inherit; cursor: pointer; border-radius: 6px; }
+  button:disabled { cursor: not-allowed; opacity: .45; }
+  .btn-primary { width: 100%; padding: .75rem 1rem; font-weight: 700; color: var(--accent-ink); background: var(--accent); border: 0; }
+  .btn-primary:not(:disabled):hover { filter: brightness(.92); }
+  .btn-secondary { padding: .5rem .75rem; font-size: .9rem; font-weight: 600; color: var(--ink); background: var(--surface); border: 1px solid var(--rule); }
+  .btn-secondary:not(:disabled):hover { border-color: var(--accent); }
+  .btn-link { padding: .25rem .5rem; color: var(--accent); background: none; border: 0; text-decoration: underline; text-underline-offset: 2px; flex-shrink: 0; }
+  .row { display: flex; gap: .5rem; }
+  .row > .btn-primary { flex: 1; width: auto; }
 
-  el.download.addEventListener('click', () => {
-    const base = selected ? selected.name.replace(/\.pdf$/i, '') : 'document';
-    const url = URL.createObjectURL(new Blob([markdown], { type: 'text/markdown;charset=utf-8' }));
-    const a = Object.assign(document.createElement('a'), { href: url, download: base + '.md' });
-    document.body.appendChild(a); a.click(); a.remove();
-    URL.revokeObjectURL(url);
-  });
+  .progress { display: none; }
+  .progress.show { display: block; }
+  .track { height: .5rem; background: var(--rule); border-radius: 4px; overflow: hidden; }
+  .bar { height: 100%; width: 0; background: var(--accent); transition: width .12s linear; }
+  .status { min-height: 1.5rem; font-size: .9rem; }
+  .error { display: none; padding: .75rem 1rem; font-size: .9rem; background: var(--danger-bg); color: var(--danger-ink); border: 1px solid var(--danger-rule); border-radius: 6px; }
+  .error.show { display: block; }
+  .warn { display: none; padding: .75rem 1rem; font-size: .9rem; background: var(--accent-soft); border: 1px solid var(--rule); border-radius: 6px; }
+  .warn.show { display: block; }
+
+  .out-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: .75rem; }
+  .out-head h2 { margin: 0; }
+  pre { margin: 0; min-height: 22rem; max-height: 70vh; overflow: auto; padding: 1rem; white-space: pre-wrap; overflow-wrap: anywhere;
+    background: var(--surface); border: 1px solid var(--rule); border-radius: 6px;
+    font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .stats { margin-top: .5rem; font-size: .875rem; color: var(--muted); }
+  .notes { max-width: 42rem; margin-top: 3rem; font-size: .9rem; color: var(--muted); }
+  .notes ul { margin: .5rem 0 0; padding-left: 1.25rem; }
+  .notes li + li { margin-top: .25rem; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>PDF to Markdown</h1>
+    <p class="lede">A browser port of the PDF logic in Microsoft's
+      <a href="https://github.com/microsoft/markitdown" target="_blank" rel="noopener">MarkItDown</a>.
+      Your PDF is read and converted on this device. It is never uploaded.</p>
+  </header>
+
+  <div class="grid">
+    <section class="stack" aria-labelledby="in-h">
+      <h2 id="in-h">Choose a PDF</h2>
+
+      <label class="drop" id="drop" for="file">
+        <strong>Drop a PDF here, or click to browse</strong>
+        <small>One file, up to 200 MB</small>
+        <input id="file" type="file" accept="application/pdf,.pdf" class="sr-only">
+      </label>
+
+      <div class="picked" id="picked">
+        <div>
+          <p class="name" id="picked-name"></p>
+          <p class="meta" id="picked-size"></p>
+        </div>
+        <button class="btn-link" id="clear" type="button">Remove</button>
+      </div>
+
+      <div class="row">
+        <button class="btn-primary" id="convert" type="button" disabled>Convert to Markdown</button>
+        <button class="btn-secondary" id="cancel" type="button" hidden>Cancel</button>
+      </div>
+
+      <div class="progress" id="progress" aria-hidden="true"><div class="track"><div class="bar" id="bar"></div></div></div>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+      <p class="warn" id="warn" role="status"></p>
+      <p class="error" id="error" role="alert"></p>
+    </section>
+
+    <section aria-labelledby="out-h">
+      <div class="out-head">
+        <h2 id="out-h">Markdown</h2>
+        <div class="row">
+          <button class="btn-secondary" id="copy" type="button" disabled>Copy</button>
+          <button class="btn-secondary" id="download" type="button" disabled>Download .md</button>
+        </div>
+      </div>
+      <pre id="preview" tabindex="0" aria-label="Markdown preview"></pre>
+      <p class="stats" id="stats"></p>
+    </section>
+  </div>
+
+  <section class="notes" aria-labelledby="n-h">
+    <h2 id="n-h">Notes</h2>
+    <ul>
+      <li>Needs an internet connection the first time, to load the pdf.js library from cdnjs.</li>
+      <li>Scanned PDFs (pictures of text) come out empty. MarkItDown's built-in PDF converter does not run OCR either.</li>
+      <li>This is a port, not the original. Page layout detection follows MarkItDown's rules, but output can differ in spacing and reading order.</li>
+    </ul>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" crossorigin="anonymous"></script>
+<script>
+(() => {
+'use strict';
+
+/* ===========================================================================
+ * Port of microsoft/markitdown:
+ *   packages/markitdown/src/markitdown/converters/_pdf_converter.py  (PdfConverter)
+ *   packages/markitdown/src/markitdown/_markitdown.py                (_convert: output normalisation)
+ *
+ * Python used pdfplumber (word positions) and pdfminer.six (text). Neither runs
+ * in a browser, so pdf.js supplies the positioned text runs and the two
+ * extraction paths below are rebuilt on top of it.
+ * ========================================================================= */
+
+const WORKER_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const MAX_BYTES = 200 * 1024 * 1024;
+const WARN_BYTES = 50 * 1024 * 1024;
+
+// ---- Python helpers ---------------------------------------------------------
+
+// Python's round() rounds halves to the nearest even integer; Math.round does not.
+function pyRound(x) {
+  const f = Math.floor(x), d = x - f;
+  if (d < 0.5) return f;
+  if (d > 0.5) return f + 1;
+  return f % 2 === 0 ? f : f + 1;
+}
+const cpLen = (s) => Array.from(s).length;                       // len() counts code points
+const ljust = (s, w) => s + ' '.repeat(Math.max(0, w - cpLen(s)));
+
+// ---- _merge_partial_numbering_lines ----------------------------------------
+
+// MasterFormat-style numbering such as ".1", ".2", ".10"
+const PARTIAL_NUMBERING = /^\.\d+$/;
+
+function mergePartialNumberingLines(text) {
+  const lines = text.split('\n');
+  const out = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    const stripped = line.trim();
+    if (PARTIAL_NUMBERING.test(stripped)) {
+      let j = i + 1;
+      while (j < lines.length && !lines[j].trim()) j++;
+      if (j < lines.length) {
+        out.push(`${stripped} ${lines[j].trim()}`);
+        i = j + 1;
+      } else {
+        out.push(line);
+        i++;
+      }
+    } else {
+      out.push(line);
+      i++;
+    }
+  }
+  return out.join('\n');
+}
+
+// ---- Text runs -> lines -> words (stands in for pdfplumber.extract_words) ----
+
+async function readPage(page) {
+  const vp = page.getViewport({ scale: 1 });
+  const tc = await page.getTextContent();
+  const items = [];
+  for (const it of tc.items) {
+    if (typeof it.str !== 'string' || it.str === '') continue;   // skip marked-content entries
+    const t = pdfjsLib.Util.transform(vp.transform, it.transform); // PDF space -> top-left origin
+    const fh = Math.hypot(t[2], t[3]) || it.height || 0;         // font height
+    items.push({ text: it.str, x0: t[4], x1: t[4] + it.width * vp.scale, top: t[5] - fh, fh });
+  }
+  return { items, width: vp.width };
+}
+
+/**
+ * Group runs into lines (y_tolerance) and merge neighbouring runs into words
+ * (x_tolerance). Mirrors extract_words(keep_blank_chars=True, x_tolerance=3, y_tolerance=3):
+ * a "word" may contain spaces and only breaks on a gap wider than x_tolerance.
+ */
+function buildLines(items, xTol = 3, yTol = 3) {
+  items.sort((a, b) => a.top - b.top || a.x0 - b.x0);
+  const clusters = [];
+  let cur = null;
+  for (const it of items) {
+    if (cur && Math.abs(it.top - cur.lastTop) <= yTol) { cur.items.push(it); cur.lastTop = it.top; }
+    else { cur = { items: [it], lastTop: it.top }; clusters.push(cur); }
+  }
+  const lines = [];
+  for (const c of clusters) {
+    c.items.sort((a, b) => a.x0 - b.x0);
+    const words = [];
+    let w = null;
+    for (const it of c.items) {
+      if (w && it.x0 - w.x1 <= xTol) {
+        // pdf.js often omits the space glyph; add one when the gap looks like a space.
+        const gap = it.x0 - w.x1;
+        const needSpace = gap > it.fh * 0.15 && !/\s$/.test(w.text) && !/^\s/.test(it.text);
+        w.text += (needSpace ? ' ' : '') + it.text;
+        w.x1 = Math.max(w.x1, it.x1);
+        w.top = Math.min(w.top, it.top);
+        w.fh = Math.max(w.fh, it.fh);
+      } else {
+        w = { text: it.text, x0: it.x0, x1: it.x1, top: it.top, fh: it.fh };
+        words.push(w);
+      }
+    }
+    const kept = words.map((x) => ({ ...x, text: x.text.trim() })).filter((x) => x.text);
+    if (kept.length) {
+      lines.push({ top: Math.min(...kept.map((x) => x.top)), fh: Math.max(...kept.map((x) => x.fh)), words: kept });
+    }
+  }
+  return lines;
+}
+
+// pdfplumber's page.extract_text(): words joined by single spaces, lines by "\n".
+function plumberText(lines) {
+  return lines.map((l) => l.words.map((w) => w.text).join(' ').replace(/\s+/g, ' ').trim()).join('\n');
+}
+
+// Stand-in for pdfminer.high_level.extract_text. pdfminer's full layout analysis is
+// not reproduced; this keeps reading order and inserts a blank line between text
+// blocks (vertical gap > 0.5 x line height, pdfminer's default line_margin).
+function minerText(lines) {
+  const out = [];
+  let prev = null;
+  for (const l of lines) {
+    if (prev && l.top - (prev.top + prev.fh) > 0.5 * prev.fh) out.push('');
+    out.push(l.words.map((w) => w.text).join(' ').replace(/\s+/g, ' ').trim());
+    prev = l;
+  }
+  return out.join('\n');
+}
+
+// ---- _extract_form_content_from_words --------------------------------------
+
+/**
+ * Detects borderless forms/tables from word positions.
+ * Returns Markdown, or null when the page is not form-like
+ * (the caller then falls back to plain text extraction).
+ */
+function extractFormContent(words, pageWidth) {
+  if (!words.length) return null;
+  if (!pageWidth) pageWidth = 612;
+
+  // Group words by Y position (rows), on a 5pt grid.
+  const yTolerance = 5;
+  const rowsByY = new Map();
+  for (const word of words) {
+    const key = pyRound(word.top / yTolerance) * yTolerance;
+    if (!rowsByY.has(key)) rowsByY.set(key, []);
+    rowsByY.get(key).push(word);
+  }
+  const sortedKeys = [...rowsByY.keys()].sort((a, b) => a - b);
+
+  // First pass: describe each row.
+  const rowInfo = [];
+  for (const yKey of sortedKeys) {
+    const rowWords = [...rowsByY.get(yKey)].sort((a, b) => a.x0 - b.x0);
+    if (!rowWords.length) continue;
+
+    const firstX0 = rowWords[0].x0;
+    const lastX1 = rowWords[rowWords.length - 1].x1;
+    const lineWidth = lastX1 - firstX0;
+    const combinedText = rowWords.map((w) => w.text).join(' ');
+
+    // Distinct x-position groups (columns)
+    const xGroups = [];
+    for (const x of rowWords.map((w) => w.x0).sort((a, b) => a - b)) {
+      if (!xGroups.length || x - xGroups[xGroups.length - 1] > 50) xGroups.push(x);
+    }
+
+    const isParagraph = lineWidth > pageWidth * 0.55 && cpLen(combinedText) > 60;
+    const hasPartialNumbering = PARTIAL_NUMBERING.test(rowWords[0].text.trim());
+
+    rowInfo.push({ words: rowWords, text: combinedText, xGroups, isParagraph,
+      numColumns: xGroups.length, hasPartialNumbering, isTableRow: false });
+  }
+
+  // Global column structure from rows with 3+ columns.
+  const allX = [];
+  for (const info of rowInfo) {
+    if (info.numColumns >= 3 && !info.isParagraph) allX.push(...info.xGroups);
+  }
+  if (!allX.length) return null;
+  allX.sort((a, b) => a - b);
+
+  // Adaptive clustering tolerance from the gap distribution.
+  const gaps = [];
+  for (let i = 0; i < allX.length - 1; i++) {
+    const g = allX[i + 1] - allX[i];
+    if (g > 5) gaps.push(g);
+  }
+  let tolerance;
+  if (gaps.length >= 3) {
+    gaps.sort((a, b) => a - b);
+    tolerance = gaps[Math.floor(gaps.length * 0.70)];          // 70th percentile
+    tolerance = Math.max(25, Math.min(50, tolerance));
+  } else {
+    tolerance = 35;
+  }
+
+  const globalColumns = [];
+  for (const x of allX) {
+    if (!globalColumns.length || x - globalColumns[globalColumns.length - 1] > tolerance) globalColumns.push(x);
+  }
+
+  if (globalColumns.length > 1) {
+    const contentWidth = globalColumns[globalColumns.length - 1] - globalColumns[0];
+    const avgColWidth = contentWidth / globalColumns.length;
+    if (avgColWidth < 30) return null;                         // dense text, not a form
+    const columnsPerInch = globalColumns.length / (contentWidth / 72);
+    if (columnsPerInch > 10) return null;
+    const maxColumns = Math.max(15, Math.trunc(20 * (pageWidth / 612)));
+    if (globalColumns.length > maxColumns) return null;
+  } else {
+    return null;                                               // single column
+  }
+
+  // Classify rows: a table row aligns with 2+ global columns.
+  for (const info of rowInfo) {
+    if (info.isParagraph || info.hasPartialNumbering) { info.isTableRow = false; continue; }
+    const aligned = new Set();
+    for (const word of info.words) {
+      for (let c = 0; c < globalColumns.length; c++) {
+        if (Math.abs(word.x0 - globalColumns[c]) < 40) { aligned.add(c); break; }
+      }
+    }
+    info.isTableRow = aligned.size >= 2;
+  }
+
+  // Consecutive table rows form regions.
+  const regions = [];
+  for (let i = 0; i < rowInfo.length;) {
+    if (rowInfo[i].isTableRow) {
+      const start = i;
+      while (i < rowInfo.length && rowInfo[i].isTableRow) i++;
+      regions.push([start, i]);
+    } else i++;
+  }
+  const tableRowCount = regions.reduce((n, [s, e]) => n + (e - s), 0);
+  if (rowInfo.length > 0 && tableRowCount / rowInfo.length < 0.2) return null;
+
+  const numCols = globalColumns.length;
+  const extractCells = (info) => {
+    const cells = Array(numCols).fill('');
+    for (const word of info.words) {
+      let col = numCols - 1;
+      for (let c = 0; c < numCols - 1; c++) {
+        if (word.x0 < globalColumns[c + 1] - 20) { col = c; break; }
+      }
+      cells[col] = cells[col] ? `${cells[col]} ${word.text}` : word.text;
+    }
+    return cells;
+  };
+
+  const lines = [];
+  let idx = 0;
+  while (idx < rowInfo.length) {
+    const region = regions.find(([s]) => s === idx);
+    if (region) {
+      const [start, end] = region;
+      const table = [];
+      for (let t = start; t < end; t++) table.push(extractCells(rowInfo[t]));
+      const widths = [];
+      for (let c = 0; c < numCols; c++) widths.push(Math.max(3, ...table.map((r) => cpLen(r[c]))));
+      const fmt = (row) => '| ' + row.map((cell, i) => ljust(cell, widths[i])).join(' | ') + ' |';
+      lines.push(fmt(table[0]));
+      lines.push('| ' + widths.map((w) => '-'.repeat(w)).join(' | ') + ' |');
+      for (const row of table.slice(1)) lines.push(fmt(row));
+      idx = end;
+    } else {
+      lines.push(rowInfo[idx].text);
+      idx++;
+    }
+  }
+  return lines.join('\n');
+}
+
+// ---- PdfConverter.convert + MarkItDown._convert normalisation ---------------
+
+class UserError extends Error {}
+class Cancelled extends Error {}
+
+async function convertPdf(file, { onProgress, isCancelled }) {
+  if (typeof pdfjsLib === 'undefined') {
+    throw new UserError('The pdf.js library could not be loaded. Check your internet connection and reload the page.');
+  }
+
+  // accepts(): .pdf extension or an application/pdf(-like) mimetype. MarkItDown also
+  // sniffs content with magika; here we check for the "%PDF-" header (allowed in the first 1 KB).
+  const buf = await file.arrayBuffer();
+  const head = new TextDecoder('latin1').decode(new Uint8Array(buf, 0, Math.min(1024, buf.byteLength)));
+  if (!head.includes('%PDF-')) throw new UserError('This file is not a valid PDF (no %PDF- header found).');
+
+  const task = pdfjsLib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false, disableFontFace: true });
+  let pdf;
+  try {
+    pdf = await task.promise;
+  } catch (e) {
+    if (e && e.name === 'PasswordException') throw new UserError('This PDF is password-protected. Remove the password and try again.');
+    throw new UserError('This PDF could not be opened. It may be damaged.');
+  }
+
+  const chunks = [];          // form pages + plain pages, as in the Python single pass
+  const minerPages = [];      // pdfminer-style text for every page (fallback path)
+  let formPageCount = 0;
+  let plumberFailed = false;
+  let lastYield = performance.now();
+
+  try {
+    for (let n = 1; n <= pdf.numPages; n++) {
+      if (isCancelled()) throw new Cancelled();
+      const page = await pdf.getPage(n);
+      try {
+        const { items, width } = await readPage(page);
+        const lines = buildLines(items);
+        minerPages.push(minerText(lines));
+
+        if (!plumberFailed) {
+          try {
+            const words = lines.flatMap((l) => l.words);
+            const content = extractFormContent(words, width);
+            if (content !== null) {
+              formPageCount++;
+              if (content.trim()) chunks.push(content);
+            } else {
+              const text = plumberText(lines);
+              if (text.trim()) chunks.push(text.trim());
+            }
+          } catch (e) {
+            plumberFailed = true;   // Python: "except Exception" -> pdfminer for the whole document
+          }
+        }
+      } finally {
+        page.cleanup();             // free per-page caches so memory stays flat on large files
+      }
+
+      onProgress(n, pdf.numPages);
+      if (performance.now() - lastYield > 30) {   // keep the UI responsive
+        await new Promise((r) => setTimeout(r, 0));
+        lastYield = performance.now();
+      }
+    }
+  } finally {
+    await pdf.destroy();
+  }
+
+  const fromMiner = () => minerPages.join('\n\n');
+  let markdown;
+  if (plumberFailed || formPageCount === 0) markdown = fromMiner();      // prose: pdfminer path
+  else markdown = chunks.join('\n\n').trim();                             // forms/tables present
+  if (!markdown) markdown = fromMiner();                                  // "Fallback if still empty"
+
+  markdown = mergePartialNumberingLines(markdown);
+
+  // MarkItDown._convert: strip trailing whitespace per line, collapse 3+ newlines to 2.
+  markdown = markdown.split(/\r?\n/).map((l) => l.trimEnd()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+
+  return { markdown, pages: pdf.numPages, formPages: formPageCount };
+}
+
+/* ===========================================================================
+ * Interface
+ * ========================================================================= */
+
+const $ = (id) => document.getElementById(id);
+const el = {
+  drop: $('drop'), file: $('file'), picked: $('picked'), name: $('picked-name'), size: $('picked-size'),
+  clear: $('clear'), convert: $('convert'), cancel: $('cancel'), progress: $('progress'), bar: $('bar'),
+  status: $('status'), warn: $('warn'), error: $('error'), preview: $('preview'), stats: $('stats'),
+  copy: $('copy'), download: $('download'),
+};
+let selected = null, markdown = '', busy = false, cancelled = false;
+
+const fmtSize = (b) => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+const showError = (m) => { el.error.textContent = m; el.error.classList.add('show'); };
+const clearMessages = () => { el.error.classList.remove('show'); el.warn.classList.remove('show'); el.error.textContent = el.warn.textContent = ''; };
+
+function validate(f) {
+  if (!(f.type === 'application/pdf' || f.type === 'application/x-pdf' || /\.pdf$/i.test(f.name))) return 'Only PDF files are supported. Choose a file ending in .pdf.';
+  if (f.size === 0) return 'This file is empty.';
+  if (f.size > MAX_BYTES) return `This file is ${fmtSize(f.size)}. The limit is ${fmtSize(MAX_BYTES)}.`;
+  return null;
+}
+
+function setFile(f) {
+  clearMessages();
+  if (f) {
+    const problem = validate(f);
+    if (problem) { showError(problem); return; }
+    if (f.size > WARN_BYTES) { el.warn.textContent = 'This is a large file. Conversion runs on your device and may take a while.'; el.warn.classList.add('show'); }
+  }
+  selected = f || null;
+  el.picked.classList.toggle('show', !!selected);
+  if (selected) { el.name.textContent = selected.name; el.size.textContent = fmtSize(selected.size); }
+  el.convert.disabled = !selected || busy;
+  el.status.textContent = '';
+}
+
+function setOutput(text, extra) {
+  markdown = text;
+  el.preview.textContent = text;
+  el.copy.disabled = el.download.disabled = !text;
+  if (text) {
+    const words = (text.match(/\S+/g) || []).length;
+    el.stats.textContent = `${words.toLocaleString()} words, ${text.split('\n').length.toLocaleString()} lines, ${fmtSize(new Blob([text]).size)}` + (extra || '');
+  } else el.stats.textContent = '';
+}
+
+function setBusy(on) {
+  busy = on;
+  el.convert.disabled = on || !selected;
+  el.cancel.hidden = !on;
+  el.progress.classList.toggle('show', on);
+}
+
+async function run() {
+  if (!selected || busy) return;
+  clearMessages(); setOutput(''); setBusy(true); cancelled = false;
+  el.bar.style.width = '0%';
+  el.status.textContent = 'Reading PDF…';
+  const started = performance.now();
+  try {
+    // Load the worker from a blob so it works across origins and from file://
+    try {
+      if (!pdfjsLib.GlobalWorkerOptions.workerSrc || !pdfjsLib.GlobalWorkerOptions.workerSrc.startsWith('blob:')) {
+        const res = await fetch(WORKER_URL);
+        const code = await res.text();
+        pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+      }
+    } catch { pdfjsLib.GlobalWorkerOptions.workerSrc = WORKER_URL; }
+
+    const result = await convertPdf(selected, {
+      isCancelled: () => cancelled,
+      onProgress: (n, total) => {
+        el.bar.style.width = Math.round((n / total) * 100) + '%';
+        el.status.textContent = `Converting page ${n} of ${total}…`;
+      },
+    });
+    const secs = ((performance.now() - started) / 1000).toFixed(1);
+    setOutput(result.markdown, `, ${result.pages} pages, ${secs}s`);
+    if (!result.markdown) {
+      el.status.textContent = '';
+      showError('No text was found. This PDF may be scanned images, which need OCR (not supported here).');
+    } else {
+      el.status.textContent = result.formPages
+        ? `Done. ${result.formPages} page${result.formPages === 1 ? '' : 's'} detected as forms or tables.`
+        : 'Done. Copy the result or download it as a .md file.';
+    }
+  } catch (err) {
+    if (err instanceof Cancelled) el.status.textContent = 'Conversion cancelled.';
+    else { el.status.textContent = ''; showError(err instanceof UserError ? err.message : 'Conversion failed: ' + (err && err.message ? err.message : 'unknown error')); }
+  } finally {
+    setBusy(false);
+  }
+}
+
+el.file.addEventListener('change', () => { if (el.file.files[0]) setFile(el.file.files[0]); });
+el.clear.addEventListener('click', () => { el.file.value = ''; setFile(null); setOutput(''); });
+el.convert.addEventListener('click', run);
+el.cancel.addEventListener('click', () => { cancelled = true; });
+
+['dragenter', 'dragover'].forEach((t) => el.drop.addEventListener(t, (e) => { e.preventDefault(); el.drop.classList.add('active'); }));
+['dragleave', 'drop'].forEach((t) => el.drop.addEventListener(t, (e) => { e.preventDefault(); el.drop.classList.remove('active'); }));
+el.drop.addEventListener('drop', (e) => {
+  const files = e.dataTransfer.files;
+  if (files.length > 1) { clearMessages(); showError('Drop one PDF at a time.'); return; }
+  if (files[0]) setFile(files[0]);
+});
+['dragover', 'drop'].forEach((t) => window.addEventListener(t, (e) => { if (!el.drop.contains(e.target)) e.preventDefault(); }));
+
+el.copy.addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(markdown); el.status.textContent = 'Copied to clipboard.'; }
+  catch { el.status.textContent = 'Copy failed. Select the text in the preview and copy it manually.'; }
+});
+el.download.addEventListener('click', () => {
+  const base = selected ? selected.name.replace(/\.pdf$/i, '') : 'document';
+  const url = URL.createObjectURL(new Blob([markdown], { type: 'text/markdown;charset=utf-8' }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: base + '.md' });
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+});
+
+// Exposed only so the conversion logic can be unit-tested from the console.
+window.__pdf2md = { extractFormContent, mergePartialNumberingLines, buildLines, pyRound };
 })();
 </script>
 </body>
