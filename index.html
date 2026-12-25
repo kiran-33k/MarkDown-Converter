@@ -25,7 +25,8 @@
 <style>
   /* ------------------------------------------------------------------
      Theme tokens
-     Bright: green + white + blue.  Dark: black + blue + violet.
+     Bright: green + white + blue (unchanged).
+     Dark:   neutral charcoal surfaces, one soft blue accent, no saturated colour.
      ------------------------------------------------------------------ */
   :root {
     --font-ui: "Bricolage Grotesque", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -37,6 +38,7 @@
     --bg: #eef7f5;
     --bg-top: #e3f0fb;
     --surface: #ffffff;
+    --surface-code: #ffffff;
     --ink: #0e2233;
     --muted: #46596b;
     --rule: #c9dde4;
@@ -47,28 +49,31 @@
     --accent-soft: #e0f3ea;
     --header-bg: rgba(255, 255, 255, .88);
     --shadow: 0 6px 18px rgba(14, 34, 51, .10);
+    --backdrop: rgba(14, 34, 51, .45);
     --danger-bg: #fdeeee; --danger-rule: #e7b4b4; --danger-ink: #7a1d1d;
   }
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --bg: #07070d;
-    --bg-top: #14123a;
-    --surface: #11111d;
-    --ink: #ecebfa;
-    --muted: #aaa8c9;
-    --rule: #2c2b4b;
-    --accent: #7c3aed;          /* violet: primary actions */
-    --accent-hover: #6d28d9;
-    --accent-ink: #ffffff;
-    --blue: #7db3ff;            /* blue: links, focus, highlights */
-    --accent-soft: #1d1a45;
-    --header-bg: rgba(10, 10, 20, .86);
-    --shadow: 0 6px 22px rgba(0, 0, 0, .55);
-    --danger-bg: #3a1c1c; --danger-rule: #7a3a3a; --danger-ink: #f3c9c9;
+    --bg: #111315;
+    --bg-top: #15181b;
+    --surface: #181b1f;
+    --surface-code: #0f1113;     /* output area sits slightly below the cards */
+    --ink: #e6e8eb;
+    --muted: #a2a8b0;
+    --rule: #2b3036;
+    --accent: #8ab4f8;          /* soft blue: primary actions (dark text on top) */
+    --accent-hover: #a5c6fa;
+    --accent-ink: #0b1220;
+    --blue: #8ab4f8;            /* links, focus rings, highlights */
+    --accent-soft: #1d2531;
+    --header-bg: rgba(17, 19, 21, .88);
+    --shadow: 0 6px 20px rgba(0, 0, 0, .45);
+    --backdrop: rgba(0, 0, 0, .6);
+    --danger-bg: #2a1a1a; --danger-rule: #5e3333; --danger-ink: #f1c6c6;
   }
 
   /* ------------------------------------------------------------------
-     Base (root size raised from 16px to 18px; everything below is in rem)
+     Base
      ------------------------------------------------------------------ */
   * { box-sizing: border-box; }
   html { font-size: 112.5%; -webkit-text-size-adjust: 100%; scroll-padding-top: 5rem; }
@@ -83,8 +88,10 @@
   h2 { font-size: 1.4rem; line-height: 1.25; margin: 0 0 1rem; font-weight: 700; }
   p { margin: 0; }
   a { color: var(--blue); text-underline-offset: 3px; }
+  ::selection { background: var(--accent-soft); color: var(--ink); }
   :focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  [hidden] { display: none !important; }
 
   /* ------------------------------------------------------------------
      Header
@@ -102,8 +109,13 @@
   }
   .brand {
     min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    font-size: clamp(1.2rem, 3.5vw, 1.5rem); font-weight: 800; letter-spacing: -.01em; color: var(--ink);
+    padding: .15rem .35rem; margin-left: -.35rem; border-radius: 8px;
+    font-size: clamp(1.2rem, 3.5vw, 1.5rem); font-weight: 800; letter-spacing: -.01em;
+    color: var(--ink); text-decoration: none;
+    transition: background-color .2s;
   }
+  .brand:hover { background: var(--accent-soft); }
+  .brand:active { background: var(--rule); }
   .theme-toggle {
     position: relative; flex-shrink: 0; width: 2.9rem; height: 2.9rem; padding: 0;
     display: grid; place-items: center; overflow: hidden;
@@ -118,7 +130,6 @@
     fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
     transition: transform .45s var(--ease), opacity .3s var(--ease);
   }
-  /* Light theme shows the moon (switch to dark); dark theme shows the sun (switch to bright). */
   :root[data-theme="light"] .icon-sun  { opacity: 0; transform: rotate(-90deg) scale(.5); }
   :root[data-theme="light"] .icon-moon { opacity: 1; transform: none; }
   :root[data-theme="dark"]  .icon-moon { opacity: 0; transform: rotate(90deg) scale(.5); }
@@ -146,6 +157,7 @@
   }
   .drop:hover, .drop.active { border-color: var(--blue); }
   .drop.active { background: var(--accent-soft); transform: scale(1.01); }
+  .drop:focus-within { outline: 3px solid var(--blue); outline-offset: 3px; }
   .drop strong { font-size: 1.15rem; }
   .drop small { font-size: .95rem; color: var(--muted); }
 
@@ -181,9 +193,9 @@
     padding: .35rem .6rem; flex-shrink: 0; font-size: 1rem; font-weight: 600;
     color: var(--blue); background: none; border: 0; text-decoration: underline; text-underline-offset: 3px;
   }
+  .btn-link:hover { text-decoration-thickness: 2px; }
   .row { display: flex; flex-wrap: wrap; gap: .65rem; }
   .row > .btn-primary { flex: 1; width: auto; min-width: 0; }
-  [hidden] { display: none !important; }
 
   /* ------------------------------------------------------------------
      Progress and messages
@@ -193,10 +205,17 @@
   .track { height: .65rem; background: var(--rule); border-radius: 999px; overflow: hidden; }
   .bar { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--blue)); border-radius: 999px; transition: width .15s linear; }
   .status { min-height: 1.75rem; font-size: 1rem; }
-  .error, .warn { display: none; padding: 1rem 1.15rem; font-size: 1rem; border-radius: 12px; }
+  .error, .warn { display: none; padding: 1rem 1.15rem; font-size: 1rem; border-radius: 12px; white-space: pre-line; }
   .error { background: var(--danger-bg); color: var(--danger-ink); border: 1px solid var(--danger-rule); }
   .warn  { background: var(--accent-soft); border: 1px solid var(--rule); }
   .error.show, .warn.show { display: block; animation: rise .3s var(--ease) both; }
+
+  .notice {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem;
+    margin-bottom: 1rem; padding: .85rem 1.1rem; border-radius: 12px;
+    background: var(--accent-soft); border: 1px solid var(--rule);
+    animation: rise .3s var(--ease) both;
+  }
 
   /* ------------------------------------------------------------------
      Output
@@ -206,8 +225,9 @@
   pre {
     margin: 0; min-height: 24rem; max-height: 70vh; overflow: auto; padding: 1.25rem;
     white-space: pre-wrap; overflow-wrap: anywhere;
-    background: var(--surface); border: 1px solid var(--rule); border-radius: 12px;
+    background: var(--surface-code); border: 1px solid var(--rule); border-radius: 12px;
     font-family: var(--font-code); font-size: .85rem; line-height: 1.65;  /* code keeps its monospace font */
+    scrollbar-color: var(--rule) transparent;
     transition: background-color .3s var(--ease), border-color .3s var(--ease);
   }
   pre.fresh { animation: fade .4s var(--ease) both; }
@@ -218,11 +238,28 @@
   .notes ul { margin: .5rem 0 0; padding-left: 1.35rem; }
   .notes li + li { margin-top: .4rem; }
 
+  /* ------------------------------------------------------------------
+     Confirmation dialog
+     ------------------------------------------------------------------ */
+  dialog {
+    width: min(92vw, 28rem); padding: 1.5rem; color: var(--ink); background: var(--surface);
+    border: 1px solid var(--rule); border-radius: 14px; box-shadow: var(--shadow);
+  }
+  dialog::backdrop { background: var(--backdrop); }
+  dialog[open] { animation: rise .25s var(--ease) both; }
+  dialog h2 { margin-bottom: .6rem; }
+  dialog p { color: var(--muted); white-space: pre-line; }
+  .dialog-actions { margin-top: 1.5rem; justify-content: flex-end; }
+  .dialog-actions .btn-primary { width: auto; flex: 0 1 auto; padding: .75rem 1.1rem; font-size: 1rem; }
+  .dialog-actions .btn-secondary { padding: .75rem 1.1rem; font-size: 1rem; }
+
   @media (max-width: 40rem) {
     main { padding-top: 1.75rem; }
     .grid { margin-top: 2rem; gap: 1.75rem; }
     pre { min-height: 16rem; padding: 1rem; }
     .row > .btn-secondary { flex: 1; }
+    .dialog-actions { flex-direction: column-reverse; }
+    .dialog-actions button { width: 100%; }
   }
 
   /* ------------------------------------------------------------------
@@ -239,7 +276,9 @@
 
 <header class="site-header">
   <div class="site-header-inner">
-    <span class="brand">PDF to Markdown</span>
+    <!-- A real link, so it still reloads the page without JavaScript. With JavaScript it
+         starts over safely (asks first if there is unsaved output). -->
+    <a class="brand" id="brand" href="./" title="Start over">PDF to Markdown</a>
     <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark theme" title="Switch to dark theme">
       <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
       <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
@@ -280,6 +319,7 @@
 
       <div class="progress" id="progress" aria-hidden="true"><div class="track"><div class="bar" id="bar"></div></div></div>
       <p class="status" id="status" role="status" aria-live="polite"></p>
+      <button class="btn-link" id="restore" type="button" hidden>Restore previous result</button>
       <p class="warn" id="warn" role="status"></p>
       <p class="error" id="error" role="alert"></p>
     </section>
@@ -292,6 +332,11 @@
           <button class="btn-secondary" id="download" type="button" disabled>Download .md</button>
         </div>
       </div>
+      <!-- After a successful copy or download the page offers to start fresh; the count is hidden from screen readers. -->
+      <div class="notice" id="notice" role="status" hidden>
+        <span><span id="notice-msg"></span> <span id="notice-count" aria-hidden="true"></span></span>
+        <button class="btn-secondary" id="keep" type="button">Keep result</button>
+      </div>
       <pre id="preview" tabindex="0" aria-label="Markdown preview"></pre>
       <p class="stats" id="stats"></p>
     </section>
@@ -303,9 +348,21 @@
       <li>Needs an internet connection the first time, to load the pdf.js library from cdnjs.</li>
       <li>Scanned PDFs (pictures of text) come out empty. MarkItDown's built-in PDF converter does not run OCR either.</li>
       <li>This is a port, not the original. Page layout detection follows MarkItDown's rules, but output can differ in spacing and reading order.</li>
+      <li>After each conversion the page counts the characters read from the PDF and the characters in the Markdown, and tells you if they differ. That catches dropped text. It cannot confirm reading order or layout.</li>
     </ul>
   </section>
 </main>
+
+<dialog id="confirm-dialog" aria-labelledby="cd-title" aria-describedby="cd-text">
+  <form method="dialog">
+    <h2 id="cd-title">Start over?</h2>
+    <p id="cd-text"></p>
+    <div class="row dialog-actions">
+      <button class="btn-secondary" value="cancel" autofocus>Keep working</button>
+      <button class="btn-primary" value="confirm">Discard and start over</button>
+    </div>
+  </form>
+</dialog>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" crossorigin="anonymous"></script>
 
@@ -317,7 +374,7 @@
   const root = document.documentElement;
   const btn = document.getElementById('theme-toggle');
   const meta = document.querySelector('meta[name="theme-color"]');
-  const COLORS = { light: '#ffffff', dark: '#07070d' };
+  const COLORS = { light: '#ffffff', dark: '#111315' };
 
   function apply(theme, persist) {
     root.setAttribute('data-theme', theme);
@@ -343,7 +400,7 @@
 })();
 </script>
 
-<!-- Converter (logic unchanged from the previous version) -->
+<!-- Converter and interface -->
 <script>
 (() => {
 'use strict';
@@ -361,6 +418,7 @@
 const WORKER_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const MAX_BYTES = 200 * 1024 * 1024;
 const WARN_BYTES = 50 * 1024 * 1024;
+const RESET_DELAY_S = 4;           // seconds before the page offers a fresh start after an export
 
 // ---- Python helpers ---------------------------------------------------------
 
@@ -373,6 +431,11 @@ function pyRound(x) {
 }
 const cpLen = (s) => Array.from(s).length;                       // len() counts code points
 const ljust = (s, w) => s + ' '.repeat(Math.max(0, w - cpLen(s)));
+
+// Characters that count as page content in the completeness check. Whitespace is
+// ignored, as are "|", "\" and "-": the converter adds those itself when it builds
+// table rows, separators and escapes, so they are removed from both sides of the comparison.
+const significantChars = (s) => s.replace(/[\s|\\-]+/g, '').length;
 
 // ---- _merge_partial_numbering_lines ----------------------------------------
 
@@ -597,7 +660,9 @@ function extractFormContent(words, pageWidth) {
       }
       cells[col] = cells[col] ? `${cells[col]} ${word.text}` : word.text;
     }
-    return cells;
+    // Added vs. the Python original: a literal "|" in a cell would split the cell and
+    // corrupt the table, so it is escaped. The character itself is kept.
+    return cells.map((c) => c.replace(/\|/g, '\\|'));
   };
 
   const lines = [];
@@ -628,6 +693,11 @@ function extractFormContent(words, pageWidth) {
 class UserError extends Error {}
 class Cancelled extends Error {}
 
+const listPages = (pages) => {
+  const shown = pages.slice(0, 15).join(', ');
+  return pages.length > 15 ? `${shown} and ${pages.length - 15} more` : shown;
+};
+
 async function convertPdf(file, { onProgress, isCancelled }) {
   if (typeof pdfjsLib === 'undefined') {
     throw new UserError('The pdf.js library could not be loaded. Check your internet connection and reload the page.');
@@ -635,7 +705,9 @@ async function convertPdf(file, { onProgress, isCancelled }) {
 
   // accepts(): .pdf extension or an application/pdf(-like) mimetype. MarkItDown also
   // sniffs content with magika; here we check for the "%PDF-" header (allowed in the first 1 KB).
-  const buf = await file.arrayBuffer();
+  let buf;
+  try { buf = await file.arrayBuffer(); }
+  catch { throw new UserError('This file could not be read. It may have been moved or deleted. Select it again.'); }
   const head = new TextDecoder('latin1').decode(new Uint8Array(buf, 0, Math.min(1024, buf.byteLength)));
   if (!head.includes('%PDF-')) throw new UserError('This file is not a valid PDF (no %PDF- header found).');
 
@@ -647,20 +719,28 @@ async function convertPdf(file, { onProgress, isCancelled }) {
     if (e && e.name === 'PasswordException') throw new UserError('This PDF is password-protected. Remove the password and try again.');
     throw new UserError('This PDF could not be opened. It may be damaged.');
   }
+  if (!pdf.numPages) { await pdf.destroy(); throw new UserError('This PDF has no pages.'); }
 
   const chunks = [];          // form pages + plain pages, as in the Python single pass
   const minerPages = [];      // pdfminer-style text for every page (fallback path)
+  const emptyPages = [];      // pages with no text layer
+  const failedPages = [];     // pages pdf.js could not read
   let formPageCount = 0;
   let plumberFailed = false;
+  let sourceChars = 0;        // significant characters read from the PDF's text layer
   let lastYield = performance.now();
 
   try {
     for (let n = 1; n <= pdf.numPages; n++) {
       if (isCancelled()) throw new Cancelled();
-      const page = await pdf.getPage(n);
+      let page;
       try {
+        page = await pdf.getPage(n);
         const { items, width } = await readPage(page);
+        for (const it of items) sourceChars += significantChars(it.text);
+
         const lines = buildLines(items);
+        if (!lines.length) emptyPages.push(n);
         minerPages.push(minerText(lines));
 
         if (!plumberFailed) {
@@ -678,8 +758,12 @@ async function convertPdf(file, { onProgress, isCancelled }) {
             plumberFailed = true;   // Python: "except Exception" -> pdfminer for the whole document
           }
         }
+      } catch (e) {
+        if (e instanceof Cancelled) throw e;
+        failedPages.push(n);        // reported to the user; never skipped silently
+        minerPages.push('');
       } finally {
-        page.cleanup();             // free per-page caches so memory stays flat on large files
+        if (page) page.cleanup();   // free per-page caches so memory stays flat on large files
       }
 
       onProgress(n, pdf.numPages);
@@ -703,7 +787,20 @@ async function convertPdf(file, { onProgress, isCancelled }) {
   // MarkItDown._convert: strip trailing whitespace per line, collapse 3+ newlines to 2.
   markdown = markdown.split(/\r?\n/).map((l) => l.trimEnd()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 
-  return { markdown, pages: pdf.numPages, formPages: formPageCount };
+  // Completeness check: nothing the PDF's text layer contained should be missing from the output.
+  const outputChars = significantChars(markdown);
+  const check = { sourceChars, outputChars, ok: sourceChars === outputChars };
+
+  const warnings = [];
+  if (failedPages.length) warnings.push(`${failedPages.length === 1 ? 'Page' : 'Pages'} ${listPages(failedPages)} could not be read, so ${failedPages.length === 1 ? 'it is' : 'they are'} missing from the output.`);
+  if (emptyPages.length && emptyPages.length < pdf.numPages) {
+    warnings.push(`No text found on ${emptyPages.length === 1 ? 'page' : 'pages'} ${listPages(emptyPages)}. ${emptyPages.length === 1 ? 'It' : 'They'} may be scanned images (OCR is not supported).`);
+  }
+  if (!check.ok && markdown) {
+    warnings.push(`Character check failed: ${sourceChars.toLocaleString()} characters were read from the PDF but ${outputChars.toLocaleString()} are in the output. Some text may be missing or altered.`);
+  }
+
+  return { markdown, pages: pdf.numPages, formPages: formPageCount, warnings, check };
 }
 
 /* ===========================================================================
@@ -712,16 +809,30 @@ async function convertPdf(file, { onProgress, isCancelled }) {
 
 const $ = (id) => document.getElementById(id);
 const el = {
-  drop: $('drop'), file: $('file'), picked: $('picked'), name: $('picked-name'), size: $('picked-size'),
+  brand: $('brand'), drop: $('drop'), file: $('file'), picked: $('picked'), name: $('picked-name'), size: $('picked-size'),
   clear: $('clear'), convert: $('convert'), cancel: $('cancel'), progress: $('progress'), bar: $('bar'),
-  status: $('status'), warn: $('warn'), error: $('error'), preview: $('preview'), stats: $('stats'),
+  status: $('status'), restore: $('restore'), warn: $('warn'), error: $('error'), preview: $('preview'), stats: $('stats'),
   copy: $('copy'), download: $('download'),
+  notice: $('notice'), noticeMsg: $('notice-msg'), noticeCount: $('notice-count'), keep: $('keep'),
+  dialog: $('confirm-dialog'), dialogText: $('cd-text'),
 };
-let selected = null, markdown = '', busy = false, cancelled = false;
+
+let selected = null;
+let markdown = '';          // current output
+let outputName = 'document';// base name for downloads
+let outputExtra = '';       // stats suffix for the current output
+let exported = false;       // true once the output was copied or saved successfully
+let lastResult = null;      // stashed output, restorable after an automatic reset
+let busy = false;
+let cancelled = false;
+let runId = 0;              // bumped by reset so a stale conversion cannot touch the UI
+let countdownTimer = null;
 
 const fmtSize = (b) => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
 const showError = (m) => { el.error.textContent = m; el.error.classList.add('show'); };
+const showWarn = (m) => { el.warn.textContent = m; el.warn.classList.add('show'); };
 const clearMessages = () => { el.error.classList.remove('show'); el.warn.classList.remove('show'); el.error.textContent = el.warn.textContent = ''; };
+const hasUnsavedOutput = () => !!markdown && !exported;
 
 function validate(f) {
   if (!(f.type === 'application/pdf' || f.type === 'application/x-pdf' || /\.pdf$/i.test(f.name))) return 'Only PDF files are supported. Choose a file ending in .pdf.';
@@ -731,11 +842,13 @@ function validate(f) {
 }
 
 function setFile(f) {
+  if (f && busy) { clearMessages(); showError('A conversion is running. Wait for it to finish or cancel it first.'); return; }
   clearMessages();
   if (f) {
     const problem = validate(f);
     if (problem) { showError(problem); return; }
-    if (f.size > WARN_BYTES) { el.warn.textContent = 'This is a large file. Conversion runs on your device and may take a while.'; el.warn.classList.add('show'); }
+    clearCountdown();           // a new selection must never be wiped by a pending reset
+    if (f.size > WARN_BYTES) showWarn('This is a large file. Conversion runs on your device and may take a while.');
   }
   selected = f || null;
   el.picked.classList.toggle('show', !!selected);
@@ -746,6 +859,7 @@ function setFile(f) {
 
 function setOutput(text, extra) {
   markdown = text;
+  outputExtra = text ? (extra || '') : '';
   el.preview.textContent = text;
   // Replay the short fade-in whenever new output arrives (visual only).
   el.preview.classList.remove('fresh');
@@ -753,7 +867,7 @@ function setOutput(text, extra) {
   el.copy.disabled = el.download.disabled = !text;
   if (text) {
     const words = (text.match(/\S+/g) || []).length;
-    el.stats.textContent = `${words.toLocaleString()} words, ${text.split('\n').length.toLocaleString()} lines, ${fmtSize(new Blob([text]).size)}` + (extra || '');
+    el.stats.textContent = `${words.toLocaleString()} words, ${text.split('\n').length.toLocaleString()} lines, ${fmtSize(new Blob([text]).size)}` + outputExtra;
   } else el.stats.textContent = '';
 }
 
@@ -764,9 +878,139 @@ function setBusy(on) {
   el.progress.classList.toggle('show', on);
 }
 
+/* ---- Reset -------------------------------------------------------------- */
+
+function clearCountdown() {
+  if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+  el.notice.hidden = true;
+}
+
+/**
+ * Return the page to its starting state (the equivalent of a refresh, without reloading
+ * pdf.js or losing the theme). `stash` keeps the old output so it can be restored.
+ */
+function resetWorkflow({ stash = false, focus = false, message = '' } = {}) {
+  clearCountdown();
+  cancelled = false;
+  runId++;                                   // any running conversion is now stale
+  lastResult = stash && markdown ? { markdown, name: outputName, extra: outputExtra } : null;
+  setBusy(false);
+  el.file.value = '';
+  selected = null;
+  clearMessages();
+  setFile(null);
+  setOutput('');
+  exported = false;
+  el.bar.style.width = '0%';
+  el.status.textContent = message;
+  el.restore.hidden = !lastResult;
+  window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  if (focus) el.file.focus({ preventScroll: true });
+}
+
+function confirmDialog(text) {
+  const d = el.dialog;
+  if (typeof d.showModal !== 'function') return Promise.resolve(window.confirm(text));
+  el.dialogText.textContent = text;
+  return new Promise((resolve) => {
+    d.addEventListener('close', () => resolve(d.returnValue === 'confirm'), { once: true });
+    d.returnValue = 'cancel';              // Escape leaves this value, which means "keep working"
+    d.showModal();
+  });
+}
+
+async function requestStartOver() {
+  const risks = [];
+  if (busy) risks.push('A conversion is still running and will be cancelled.');
+  if (hasUnsavedOutput()) risks.push('The converted Markdown has not been copied or downloaded yet and will be lost.');
+  if (risks.length && !(await confirmDialog(risks.join('\n')))) return;
+  resetWorkflow({ focus: true, message: 'Ready for a new file.' });
+}
+
+/* ---- Export (copy / download) -------------------------------------------- */
+
+// After a verified copy or a completed save, offer a fresh start. The output is kept for
+// RESET_DELAY_S seconds ("Keep result" cancels), and is restorable after the reset.
+function afterExport(message) {
+  exported = true;
+  clearCountdown();
+  let left = RESET_DELAY_S;
+  el.noticeMsg.textContent = `${message} Ready for a new file shortly.`;
+  el.noticeCount.textContent = `(${left}s)`;
+  el.notice.hidden = false;
+  countdownTimer = setInterval(() => {
+    left--;
+    if (left <= 0) resetWorkflow({ stash: true, message: 'Ready for a new file. Your previous result can be restored.' });
+    else el.noticeCount.textContent = `(${left}s)`;
+  }, 1000);
+}
+
+async function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    try { await navigator.clipboard.writeText(text); return true; } catch { /* try the fallback */ }
+  }
+  // Fallback for non-secure contexts (e.g. opened from a file)
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+  document.body.appendChild(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { ok = false; }
+  ta.remove();
+  return ok;
+}
+
+async function doCopy() {
+  if (!markdown) return;
+  if (await copyText(markdown)) afterExport('Copied to clipboard.');
+  else el.status.textContent = 'Copy failed. Your result is still here: select the text in the preview and copy it manually.';
+}
+
+async function doDownload() {
+  if (!markdown) return;
+  const name = outputName + '.md';
+  const text = markdown;
+
+  // Preferred: the save dialog. The promise only resolves once the file is written,
+  // so success is real, and cancelling is detected.
+  if (typeof window.showSaveFilePicker === 'function') {
+    try {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: name,
+        types: [{ description: 'Markdown', accept: { 'text/markdown': ['.md'] } }],
+      });
+      const writable = await handle.createWritable();
+      await writable.write(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
+      await writable.close();
+      afterExport(`Saved ${handle.name || name}.`);
+      return;
+    } catch (e) {
+      if (e && e.name === 'AbortError') { el.status.textContent = 'Save cancelled. Your result is still here.'; return; }
+      // Any other failure (blocked, unsupported context): fall through to a normal download.
+    }
+  }
+
+  // Fallback: a standard download. Browsers do not report whether the user completed it,
+  // so the page only knows the download was started. The result stays restorable after the reset.
+  try {
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: name });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    afterExport('Download started. Check your downloads folder.');
+  } catch {
+    el.status.textContent = 'Download failed. Your result is still here. Try Copy instead.';
+  }
+}
+
+/* ---- Conversion ----------------------------------------------------------- */
+
 async function run() {
   if (!selected || busy) return;
-  clearMessages(); setOutput(''); setBusy(true); cancelled = false;
+  const myRun = ++runId;
+  const file = selected;
+  clearCountdown(); clearMessages(); setOutput(''); exported = false;
+  lastResult = null; el.restore.hidden = true;
+  setBusy(true); cancelled = false;
   el.bar.style.width = '0%';
   el.status.textContent = 'Reading PDF…';
   const started = performance.now();
@@ -780,35 +1024,71 @@ async function run() {
       }
     } catch { pdfjsLib.GlobalWorkerOptions.workerSrc = WORKER_URL; }
 
-    const result = await convertPdf(selected, {
-      isCancelled: () => cancelled,
+    const result = await convertPdf(file, {
+      isCancelled: () => cancelled || myRun !== runId,
       onProgress: (n, total) => {
+        if (myRun !== runId) return;
         el.bar.style.width = Math.round((n / total) * 100) + '%';
         el.status.textContent = `Converting page ${n} of ${total}…`;
       },
     });
+    if (myRun !== runId) return;
+
     const secs = ((performance.now() - started) / 1000).toFixed(1);
+    outputName = file.name.replace(/\.pdf$/i, '') || 'document';
     setOutput(result.markdown, `, ${result.pages} pages, ${secs}s`);
+    if (result.warnings.length) showWarn(result.warnings.join('\n'));
+
     if (!result.markdown) {
       el.status.textContent = '';
       showError('No text was found. This PDF may be scanned images, which need OCR (not supported here).');
     } else {
-      el.status.textContent = result.formPages
-        ? `Done. ${result.formPages} page${result.formPages === 1 ? '' : 's'} detected as forms or tables.`
-        : 'Done. Copy the result or download it as a .md file.';
+      const formNote = result.formPages ? ` ${result.formPages} page${result.formPages === 1 ? '' : 's'} detected as forms or tables.` : '';
+      const checkNote = result.check.ok
+        ? ` Character check passed: all ${result.check.sourceChars.toLocaleString()} characters read from the PDF are in the output.`
+        : ' Character check failed. See the warning.';
+      el.status.textContent = 'Done.' + formNote + checkNote;
     }
   } catch (err) {
+    if (myRun !== runId) return;   // a reset already handled the UI
     if (err instanceof Cancelled) el.status.textContent = 'Conversion cancelled.';
     else { el.status.textContent = ''; showError(err instanceof UserError ? err.message : 'Conversion failed: ' + (err && err.message ? err.message : 'unknown error')); }
   } finally {
-    setBusy(false);
+    if (myRun === runId) setBusy(false);
   }
 }
 
+/* ---- Events ---------------------------------------------------------------- */
+
 el.file.addEventListener('change', () => { if (el.file.files[0]) setFile(el.file.files[0]); });
-el.clear.addEventListener('click', () => { el.file.value = ''; setFile(null); setOutput(''); });
+el.clear.addEventListener('click', () => { if (busy) return; el.file.value = ''; setFile(null); });
 el.convert.addEventListener('click', run);
 el.cancel.addEventListener('click', () => { cancelled = true; });
+
+// Site name: start over. Modified clicks (new tab, etc.) keep the normal link behaviour.
+el.brand.addEventListener('click', (e) => {
+  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  requestStartOver();
+});
+
+el.keep.addEventListener('click', () => {
+  clearCountdown();
+  el.status.textContent = 'Result kept. Click the site name to start over.';
+});
+
+el.restore.addEventListener('click', () => {
+  if (!lastResult || busy) return;
+  clearMessages(); setFile(null);
+  outputName = lastResult.name;
+  setOutput(lastResult.markdown, lastResult.extra);
+  exported = true;                 // it was already exported before the reset
+  lastResult = null; el.restore.hidden = true;
+  el.status.textContent = 'Previous result restored.';
+});
+
+el.copy.addEventListener('click', doCopy);
+el.download.addEventListener('click', doDownload);
 
 ['dragenter', 'dragover'].forEach((t) => el.drop.addEventListener(t, (e) => { e.preventDefault(); el.drop.classList.add('active'); }));
 ['dragleave', 'drop'].forEach((t) => el.drop.addEventListener(t, (e) => { e.preventDefault(); el.drop.classList.remove('active'); }));
@@ -819,20 +1099,13 @@ el.drop.addEventListener('drop', (e) => {
 });
 ['dragover', 'drop'].forEach((t) => window.addEventListener(t, (e) => { if (!el.drop.contains(e.target)) e.preventDefault(); }));
 
-el.copy.addEventListener('click', async () => {
-  try { await navigator.clipboard.writeText(markdown); el.status.textContent = 'Copied to clipboard.'; }
-  catch { el.status.textContent = 'Copy failed. Select the text in the preview and copy it manually.'; }
-});
-el.download.addEventListener('click', () => {
-  const base = selected ? selected.name.replace(/\.pdf$/i, '') : 'document';
-  const url = URL.createObjectURL(new Blob([markdown], { type: 'text/markdown;charset=utf-8' }));
-  const a = Object.assign(document.createElement('a'), { href: url, download: base + '.md' });
-  document.body.appendChild(a); a.click(); a.remove();
-  URL.revokeObjectURL(url);
+// Warn before the browser tab is closed or reloaded with unsaved output or a running conversion.
+window.addEventListener('beforeunload', (e) => {
+  if (busy || hasUnsavedOutput()) { e.preventDefault(); e.returnValue = ''; }
 });
 
 // Exposed only so the conversion logic can be unit-tested from the console.
-window.__pdf2md = { extractFormContent, mergePartialNumberingLines, buildLines, pyRound };
+window.__pdf2md = { extractFormContent, mergePartialNumberingLines, buildLines, pyRound, significantChars };
 })();
 </script>
 </body>
